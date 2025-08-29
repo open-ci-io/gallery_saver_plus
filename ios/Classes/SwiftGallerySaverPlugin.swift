@@ -43,13 +43,13 @@ public class SwiftGallerySaverPlugin: NSObject, FlutterPlugin {
         
         let status = PHPhotoLibrary.authorizationStatus()
         if status == .notDetermined {
-            PHPhotoLibrary.requestAuthorization({status in
+            PHPhotoLibrary.requestAuthorization(for: .addOnly){status in
                 if status == .authorized{
                     self._saveMediaToAlbum(path, mediaType, albumName, result)
                 } else {
                     result(false);
                 }
-            })
+            }
         } else if status == .authorized {
             self._saveMediaToAlbum(path, mediaType, albumName, result)
         } else {
