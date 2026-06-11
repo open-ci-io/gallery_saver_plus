@@ -29,7 +29,15 @@ class GallerySaver {
       throw ArgumentError(pleaseProvidePath);
     }
     if (!isVideo(path)) {
-      throw ArgumentError(fileIsNotVideo);
+      // Remote URLs may not carry an extension (e.g. CDN urls ending in
+      // "@jpeg") - fall back to checking the Content-Type header.
+      String? extension = isLocalFilePath(path)
+          ? null
+          : extensionFromContentType(
+              await _fetchContentType(path, headers: headers));
+      if (extension == null || !videoFormats.contains(extension)) {
+        throw ArgumentError(fileIsNotVideo);
+      }
     }
     if (!isLocalFilePath(path)) {
       tempFile = await _downloadFile(path, headers: headers);
@@ -57,7 +65,15 @@ class GallerySaver {
       throw ArgumentError(pleaseProvidePath);
     }
     if (!isImage(path)) {
-      throw ArgumentError(fileIsNotImage);
+      // Remote URLs may not carry an extension (e.g. CDN urls ending in
+      // "@jpeg") - fall back to checking the Content-Type header.
+      String? extension = isLocalFilePath(path)
+          ? null
+          : extensionFromContentType(
+              await _fetchContentType(path, headers: headers));
+      if (extension == null || !imageFormats.contains(extension)) {
+        throw ArgumentError(fileIsNotImage);
+      }
     }
     if (!isLocalFilePath(path)) {
       tempFile = await _downloadFile(path, headers: headers);
@@ -89,11 +105,32 @@ class GallerySaver {
 
     // Remove query parameters to get a clean file name
     String cleanUrl = url.split('?').first;
-    File file = new File('$dir/${basename(cleanUrl)}');
+    String fileName = basename(cleanUrl);
+
+    // If the file name has no recognized extension, derive one from the
+    // response Content-Type header.
+    if (!isImage(fileName) && !isVideo(fileName)) {
+      String? extension =
+          extensionFromContentType(req.headers['content-type']);
+      if (extension != null) {
+        fileName = '$fileName$extension';
+      }
+    }
+    File file = new File('$dir/$fileName');
 
     await file.writeAsBytes(bytes);
     print('File size:${await file.length()}');
     print(file.path);
     return file;
+  }
+
+  static Future<String?> _fetchContentType(String url,
+      {Map<String, String>? headers}) async {
+    http.Client _client = new http.Client();
+    var req = await _client.head(Uri.parse(url), headers: headers);
+    if (req.statusCode >= 400) {
+      throw HttpException(req.statusCode.toString());
+    }
+    return req.headers['content-type'];
   }
 }
