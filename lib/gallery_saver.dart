@@ -127,10 +127,21 @@ class GallerySaver {
   static Future<String?> _fetchContentType(String url,
       {Map<String, String>? headers}) async {
     http.Client _client = new http.Client();
-    var req = await _client.head(Uri.parse(url), headers: headers);
-    if (req.statusCode >= 400) {
-      throw HttpException(req.statusCode.toString());
+    try {
+      var req = await _client.head(Uri.parse(url), headers: headers);
+      if (req.statusCode == 405 || req.statusCode == 501) {
+        var getReq = await _client.get(Uri.parse(url), headers: headers);
+        if (getReq.statusCode >= 400) {
+          throw HttpException(getReq.statusCode.toString());
+        }
+        return getReq.headers['content-type'];
+      }
+      if (req.statusCode >= 400) {
+        throw HttpException(req.statusCode.toString());
+      }
+      return req.headers['content-type'];
+    } finally {
+      _client.close();
     }
-    return req.headers['content-type'];
   }
 }
